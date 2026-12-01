@@ -1,0 +1,16 @@
+# Python caches
+__pycache__/
+*.py[cod]
+
+# Model weights (downloaded separately, too large for git)
+checkpoint/
+demo/lib/checkpoint/
+*.pth
+*.pth.tr
+*.weights
+*.bin
+
+# Demo outputs and local videos
+demo/output/
+demo/video/*
+!demo/video/sample_video.mp4

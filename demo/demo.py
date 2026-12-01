@@ -28,6 +28,11 @@ from mpl_toolkits.mplot3d import Axes3D
 
 plt.switch_backend('agg')                          # headless: figures are only saved to disk
 
+# TCPFormer outputs are about half the scale of STCFormer's (metres): the 3D box in
+# show3Dpose is sized for metres, so the display is multiplied by this factor.
+# Only used for drawing; the saved .npz keeps the raw model output.
+DISPLAY_SCALE = 2.0
+
 
 def camera_to_world(X, R, t=0):
     """Rotate (17, 3) points by quaternion R = (w, x, y, z), then translate by t."""
@@ -139,7 +144,9 @@ def get_pose3D(video_path, output_dir, config_path, ckpt_path):
     args = get_config(config_path)
     model = load_model_TCPFormer(args).cuda()
     ckpt = torch.load(ckpt_path, map_location='cpu')
-    model.load_state_dict(ckpt['model'], strict=True)
+    # the checkpoint was saved from nn.DataParallel: keys start with "module."
+    state_dict = {k[7:] if k.startswith('module.') else k: v for k, v in ckpt['model'].items()}
+    model.load_state_dict(state_dict, strict=True)
     model.eval()
 
     ## 4 : run the model on clips of T frames (T must match the checkpoint)
@@ -185,7 +192,7 @@ def get_pose3D(video_path, output_dir, config_path, ckpt_path):
         cv2.imwrite(output_dir_2D + '%04d_2D.png' % i, image)
 
         ## 3D
-        post_out = camera_to_world(pose3d[i], rot, 0)
+        post_out = camera_to_world(pose3d[i] * DISPLAY_SCALE, rot, 0)
         post_out[:, 2] -= np.min(post_out[:, 2])           # put the pose on the ground
         fig = plt.figure(figsize=(9.6, 5.4))
         gs = gridspec.GridSpec(1, 1)
